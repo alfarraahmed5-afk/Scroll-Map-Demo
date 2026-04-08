@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dubai's Best Restaurants</title>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Fonts -->
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=cabinet-grotesk@800,900&display=swap" rel="stylesheet">
+
+<style>
+/* ─── Design Tokens ─── */
+:root {
+  --text-xs: clamp(0.75rem, 0.7rem + 0.25vw, 0.875rem);
+  --text-sm: clamp(0.875rem, 0.8rem + 0.35vw, 1rem);
+  --text-base: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --text-lg: clamp(1.125rem, 1rem + 0.75vw, 1.5rem);
+  --text-xl: clamp(1.5rem, 1.2rem + 1.25vw, 2.25rem);
+  --text-2xl: clamp(2rem, 1.2rem + 2.5vw, 3.5rem);
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+  --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem; --space-10: 2.5rem;
+  --space-12: 3rem; --space-16: 4rem;
+  --color-bg: #f7f6f2;
+  --color-surface: #f9f8f5;
+  --color-surface-2: #fbfbf9;
+  --color-divider: #dcd9d5;
+  --color-border: #d4d1ca;
+  --color-text: #28251d;
+  --color-text-muted: #7a7974;
+  --color-text-faint: #bab9b4;
+  --color-primary: #e63329;
+  --color-primary-hover: #c2221a;
+  --color-primary-highlight: #fde8e7;
+  --color-number-bg: #e63329;
+  --radius-sm: 0.375rem; --radius-md: 0.5rem; --radius-lg: 0.75rem;
+  --radius-xl: 1rem; --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px oklch(0.2 0.01 80 / 0.06);
+  --shadow-md: 0 4px 12px oklch(0.2 0.01 80 / 0.08);
+  --shadow-lg: 0 12px 32px oklch(0.2 0.01 80 / 0.12);
+  --transition: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --font-display: 'Cabinet Grotesk', 'Helvetica Neue', sans-serif;
+  --font-body: 'Satoshi', 'Helvetica Neue', sans-serif;
+}
+
+/* ─── Base ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  color: var(--color-text);
+  background: var(--color-bg);
+  min-height: 100dvh;
+  line-height: 1.6;
+}
+img { display: block; max-width: 100%; }
+
+/* ─── Site Header ─── */
+.site-header {
+  background: #e63329;
+  color: #fff;
+  padding: var(--space-3) var(--space-8);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  border-bottom: 2px solid rgba(0,0,0,0.15);
+}
+.site-logo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: #fff;
+  text-decoration: none;
+}
+.site-logo svg { width: 32px; height: 32px; fill: #fff; }
+.header-city {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  opacity: 0.8;
+  margin-left: auto;
+}
+
+/* ─── Hero ─── */
+.hero {
+  background: #1a1a1a;
+  color: #fff;
+  padding: var(--space-12) var(--space-8);
+  border-bottom: 1px solid var(--color-divider);
+}
+.hero-eyebrow {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e63329;
+  margin-bottom: var(--space-3);
+}
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  max-width: 16ch;
+  margin-bottom: var(--space-4);
+}
+.hero-meta {
+  font-size: var(--text-sm);
+  color: rgba(255,255,255,0.55);
+}
+.hero-meta strong { color: rgba(255,255,255,0.9); }
+
+/* ─── Main Layout: Two-Column ─── */
+.map-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* ─── Left: Scrolling List ─── */
+.list-panel {
+  padding: var(--space-8);
+  padding-top: var(--space-10);
+}
+
+/* ─── Right: Sticky Map ─── */
+.map-panel {
+  position: sticky;
+  top: 53px; /* height of site-header */
+  height: calc(100vh - 53px);
+  background: #e0ddd8;
+  overflow: hidden;
+}
+#map {
+  width: 100%;
+  height: 100%;
+}
+
+/* ─── Location Cards ─── */
+.location-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4);
+  padding: var(--space-6) 0;
+  border-bottom: 1px solid var(--color-divider);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.location-card:first-child { padding-top: 0; }
+.location-card:last-child { border-bottom: none; }
+.location-card.active .card-number {
+  background: var(--color-primary);
+  color: #fff;
+  transform: scale(1.1);
+}
+.location-card:hover .card-title { color: var(--color-primary); }
+
+.card-number {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background var(--transition), transform var(--transition);
+  margin-top: 4px;
+}
+
+.card-body {}
+.card-neighborhood {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  margin-bottom: var(--space-1);
+}
+.card-title {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin-bottom: var(--space-2);
+  transition: color var(--transition);
+}
+.card-description {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+  line-height: 1.65;
+  max-width: 55ch;
+}
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.card-tag {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  padding: 2px var(--space-3);
+  color: var(--color-text-muted);
+}
+
+/* ─── Map Marker Styling ─── */
+.custom-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: 50% 50% 50% 0;
+  background: #e63329;
+  transform: rotate(-45deg);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.custom-marker.active {
+  background: #1a1a1a;
+  transform: rotate(-45deg) scale(1.3);
+}
+.marker-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(45deg);
+  color: #fff;
+  font-family: 'Satoshi', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ─── Map Popup ─── */
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: none !important;
+}
+.leaflet-popup-content {
+  margin: 0 !important;
+  width: 220px !important;
+}
+.leaflet-popup-tip-container { display: none; }
+.popup-inner {
+  padding: var(--space-4);
+}
+.popup-number {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  margin-bottom: var(--space-1);
+}
+.popup-name {
+  font-family: var(--font-display);
+  font-size: var(--text-base);
+  font-weight: 800;
+  line-height: 1.2;
+}
+.popup-neighborhood {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+/* ─── Scrolled end spacer ─── */
+.list-end {
+  padding: var(--space-12) 0;
+  text-align: center;
+  color: var(--color-text-faint);
+  font-size: var(--text-sm);
+}
+.list-end svg { margin: 0 auto var(--space-2); }
+
+/* ─── Mobile ─── */
+@media (max-width: 768px) {
+  .map-layout { grid-template-columns: 1fr; }
+  .map-panel {
+    position: relative;
+    top: 0;
+    height: 60vw;
+    min-height: 280px;
+    order: -1;
+  }
+  .list-panel { padding: var(--space-5) var(--space-4); }
+  .hero { padding: var(--space-8) var(--space-4); }
+  .site-header { padding: var(--space-3) var(--space-4); }
+}
+</style>
+</head>
+<body>
+
+<!-- Site Header -->
+<header class="site-header">
+  <a href="#" class="site-logo">
+    <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-label="UpworkDemo logo">
+      <rect width="40" height="40" rx="4"/>
+      <text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" fill="#e63329" font-size="22" font-weight="900" font-family="sans-serif">D</text>
+    </svg>
+    UpworkDemo
+  </a>
+  <span class="header-city">Dubai</span>
+</header>
+
+<!-- Hero -->
+<section class="hero">
+  <p class="hero-eyebrow">Maps</p>
+  <h1>The 15 Essential Dubai Restaurants</h1>
+  <p class="hero-meta">
+    Updated <strong>April 2025</strong> &nbsp;·&nbsp; <strong>15 locations</strong>
+  </p>
+</section>
+
+<!-- Two-Column Layout -->
+<div class="map-layout">
+
+  <!-- Left: Scrollable list -->
+  <div class="list-panel" id="list-panel">
+    <!-- Cards injected by JS -->
+  </div>
+
+  <!-- Right: Sticky map -->
+  <div class="map-panel">
+    <div id="map"></div>
+  </div>
+
+</div>
+
+<script>
+// ─── Data ───────────────────────────────────────────────────────
+const locations = [
+  {
+    id: 1,
+    name: "Nobu Dubai",
+    neighborhood: "Atlantis, The Palm",
+    description: "Robert De Niro and Nobu Matsuhisa's legendary brand lands in grand style at Atlantis. The black cod with miso is as iconic as ever, with views of the Arabian Gulf to match.",
+    tags: ["Japanese", "Sushi", "Fine Dining"],
+    lat: 25.1304, lng: 55.1172
+  },
+  {
+    id: 2,
+    name: "Zuma Dubai",
+    neighborhood: "DIFC",
+    description: "The Dubai outpost of Rainer Becker's global izakaya empire is a perennial favourite in the financial district. The robata grill and sake list are unmatched in the city.",
+    tags: ["Japanese", "Robata", "Sake"],
+    lat: 25.2131, lng: 55.2820
+  },
+  {
+    id: 3,
+    name: "Trèsind Studio",
+    neighborhood: "Palm Jumeirah",
+    description: "Chef Himanshu Saini's progressive Indian tasting menu has earned its Michelin star many times over. Each course tells a story of the subcontinent through a modern lens.",
+    tags: ["Indian", "Michelin Star", "Tasting Menu"],
+    lat: 25.1124, lng: 55.1390
+  },
+  {
+    id: 4,
+    name: "Ossiano",
+    neighborhood: "Atlantis, The Palm",
+    description: "Dining beside an 11-million litre aquarium is just the beginning. Chef Grégoire Berger's seafood-forward menu has made Ossiano one of the most decorated restaurants in the region.",
+    tags: ["Seafood", "Michelin Star", "Tasting Menu"],
+    lat: 25.1308, lng: 55.1175
+  },
+  {
+    id: 5,
+    name: "Nusr-Et Steakhouse",
+    neighborhood: "Jumeirah",
+    description: "Salt Bae's theatrical steakhouse empire began here. The tomahawk steak and the showmanship of the service have made it one of Dubai's most photographed dining experiences.",
+    tags: ["Steakhouse", "Turkish", "Iconic"],
+    lat: 25.2015, lng: 55.2413
+  },
+  {
+    id: 6,
+    name: "Al Hadheerah",
+    neighborhood: "Bab Al Shams",
+    description: "An open-air desert dining experience unlike any other. Live camel shows, belly dancing, and traditional Emirati cooking under the stars — the whole thing is spectacular.",
+    tags: ["Emirati", "Outdoor", "Cultural"],
+    lat: 24.8293, lng: 55.0752
+  },
+  {
+    id: 7,
+    name: "Rüya",
+    neighborhood: "DIFC",
+    description: "Modern Anatolian cuisine at its most refined. Chef Colin Clague draws on Turkey's rich culinary heritage to produce dishes that are both deeply comforting and technically brilliant.",
+    tags: ["Turkish", "Anatolian", "DIFC"],
+    lat: 25.2118, lng: 55.2807
+  },
+  {
+    id: 8,
+    name: "Pierchic",
+    neighborhood: "Al Qasr, Jumeirah",
+    description: "Dubai's most romantic table sits at the end of a private pier stretching into the Arabian Gulf. The seafood is impeccable, but the panoramic view of Burj Al Arab is the real draw.",
+    tags: ["Seafood", "Romantic", "Waterfront"],
+    lat: 25.1436, lng: 55.1859
+  },
+  {
+    id: 9,
+    name: "Folly by Nick & Scott",
+    neighborhood: "Souk Madinat Jumeirah",
+    description: "This relaxed but accomplished restaurant in Madinat Jumeirah serves seasonal British-influenced cooking. The terrace overlooking the waterways is one of Dubai's best lunching spots.",
+    tags: ["British", "Terrace", "Brunch"],
+    lat: 25.1382, lng: 55.1841
+  },
+  {
+    id: 10,
+    name: "Social by Heinz Beck",
+    neighborhood: "The Palm Jumeirah",
+    description: "The celebrated Roman chef brings his three-Michelin-star ethos to the Palm. The Mediterranean menu is elegant and controlled, with impeccable service to match.",
+    tags: ["Italian", "Fine Dining", "Palm"],
+    lat: 25.1136, lng: 55.1412
+  },
+  {
+    id: 11,
+    name: "Logma",
+    neighborhood: "Boxpark, Jumeirah",
+    description: "The city's most beloved Emirati café serves classics like chebab pancakes dripping in date syrup and karak tea. It's the best place in Dubai to experience local food culture.",
+    tags: ["Emirati", "Breakfast", "Local"],
+    lat: 25.1938, lng: 55.2397
+  },
+  {
+    id: 12,
+    name: "Tresind",
+    neighborhood: "Jumeirah",
+    description: "The original Tresind put progressive Indian cuisine on Dubai's culinary map. The molecular techniques are never gimmicky — every dish has flavour at its core.",
+    tags: ["Indian", "Modern", "Creative"],
+    lat: 25.1977, lng: 55.2580
+  },
+  {
+    id: 13,
+    name: "Nammos Dubai",
+    neighborhood: "Four Seasons Resort, Jumeirah",
+    description: "The Mykonos legend lands on Jumeirah Beach with its signature blend of Mediterranean seafood and beach-club energy. Whole fish, grilled octopus, and endless rosé.",
+    tags: ["Greek", "Seafood", "Beach Club"],
+    lat: 25.2073, lng: 55.2458
+  },
+  {
+    id: 14,
+    name: "Ce La Vi Dubai",
+    neighborhood: "Address Sky View",
+    description: "Perched on the 55th floor with the Burj Khalifa as your backdrop, this sky-high restaurant delivers stunning Asian-fusion cooking with one of the city's most dramatic views.",
+    tags: ["Asian Fusion", "Rooftop", "Views"],
+    lat: 25.1975, lng: 55.2744
+  },
+  {
+    id: 15,
+    name: "Al Fanar Restaurant",
+    neighborhood: "Dubai Festival City",
+    description: "Step inside and you're transported to old Dubai. The menu is a love letter to traditional Emirati cooking — machboos, harees, and luqaimat served in a setting of warm nostalgia.",
+    tags: ["Emirati", "Traditional", "Heritage"],
+    lat: 25.2256, lng: 55.3519
+  },
+];
+
+
+
+// ─── Build List Panel ────────────────────────────────────────────
+const listPanel = document.getElementById('list-panel');
+locations.forEach((loc, i) => {
+  const card = document.createElement('div');
+  card.className = 'location-card';
+  card.dataset.id = loc.id;
+  card.innerHTML = `
+    <div class="card-number">${loc.id}</div>
+    <div class="card-body">
+      <div class="card-neighborhood">${loc.neighborhood}</div>
+      <h2 class="card-title">${loc.name}</h2>
+      <p class="card-description">${loc.description}</p>
+      <div class="card-tags">${loc.tags.map(t => `<span class="card-tag">${t}</span>`).join('')}</div>
+    </div>
+  `;
+  listPanel.appendChild(card);
+});
+
+// End spacer
+const endEl = document.createElement('div');
+endEl.className = 'list-end';
+endEl.innerHTML = `
+  <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.22 4.22l2.12 2.12m11.32 11.32 2.12 2.12M19.78 4.22l-2.12 2.12M6.34 17.66l-2.12 2.12"/>
+  </svg>
+  End of list
+`;
+listPanel.appendChild(endEl);
+
+// ─── Init Leaflet Map ────────────────────────────────────────────
+const map = L.map('map', {
+  center: [25.1740, 55.2200],
+  zoom: 11,
+  zoomControl: true,
+  scrollWheelZoom: false,
+  attributionControl: false,
+});
+
+// Carto light tiles (no API key)
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+  maxZoom: 19,
+}).addTo(map);
+
+L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
+map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OSM</a>');
+
+// ─── Create Markers ──────────────────────────────────────────────
+const markers = {};
+const popups = {};
+
+locations.forEach(loc => {
+  const el = document.createElement('div');
+  el.className = 'custom-marker';
+  el.innerHTML = `<div class="marker-inner">${loc.id}</div>`;
+
+  const icon = L.divIcon({
+    html: el.outerHTML,
+    className: '',
+    iconSize: [30, 30],
+    iconAnchor: [15, 30],
+    popupAnchor: [0, -35],
+  });
+
+  const marker = L.marker([loc.lat, loc.lng], { icon }).addTo(map);
+
+  const popupContent = `
+    <div class="popup-inner">
+      <div class="popup-number">#${loc.id}</div>
+      <div class="popup-name">${loc.name}</div>
+      <div class="popup-neighborhood">${loc.neighborhood}</div>
+    </div>
+  `;
+  marker.bindPopup(popupContent, { closeButton: false, offset: [0, -10] });
+
+  // Click marker → scroll to card
+  marker.on('click', () => {
+    const card = document.querySelector(`.location-card[data-id="${loc.id}"]`);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  markers[loc.id] = marker;
+});
+
+// ─── Active state helpers ────────────────────────────────────────
+let activeId = null;
+
+function setActive(id) {
+  if (activeId === id) return;
+  activeId = id;
+
+  // Update cards
+  document.querySelectorAll('.location-card').forEach(c => {
+    c.classList.toggle('active', parseInt(c.dataset.id) === id);
+  });
+
+  // Update markers (re-create icons to apply .active class)
+  locations.forEach(loc => {
+    const el = document.createElement('div');
+    el.className = 'custom-marker' + (loc.id === id ? ' active' : '');
+    el.innerHTML = `<div class="marker-inner">${loc.id}</div>`;
+    const newIcon = L.divIcon({
+      html: el.outerHTML,
+      className: '',
+      iconSize: [30, 30],
+      iconAnchor: [15, 30],
+      popupAnchor: [0, -35],
+    });
+    markers[loc.id].setIcon(newIcon);
+  });
+
+  // Fly map to active location
+  const loc = locations.find(l => l.id === id);
+  if (loc) {
+    map.flyTo([loc.lat, loc.lng], 15, { duration: 0.8, easeLinearity: 0.5 });
+    markers[id].openPopup();
+  }
+}
+
+// ─── Scroll Intersection Observer ────────────────────────────────
+const observer = new IntersectionObserver((entries) => {
+  // Find the most-visible card
+  let best = null;
+  let bestRatio = 0;
+  entries.forEach(entry => {
+    if (entry.isIntersecting && entry.intersectionRatio > bestRatio) {
+      bestRatio = entry.intersectionRatio;
+      best = entry.target;
+    }
+  });
+  if (best) {
+    setActive(parseInt(best.dataset.id));
+  }
+}, {
+  root: null,
+  rootMargin: '-30% 0px -50% 0px',
+  threshold: [0, 0.25, 0.5, 0.75, 1],
+});
+
+document.querySelectorAll('.location-card').forEach(card => observer.observe(card));
+
+// ─── Card click → fly map ─────────────────────────────────────────
+document.querySelectorAll('.location-card').forEach(card => {
+  card.addEventListener('click', () => {
+    setActive(parseInt(card.dataset.id));
+  });
+});
+
+// ─── Init first card ──────────────────────────────────────────────
+setActive(1);
+</script>
+</body>
+</html>
